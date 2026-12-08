@@ -2,10 +2,15 @@ package com.vineeth.roadwise.entity;
 
 import java.time.Instant;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Lob;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
 @Entity
@@ -23,6 +28,14 @@ public class RoadReport {
     private String severity;
     private String status;
     private Instant createdAt;
+    private int imageWidth;
+    private int imageHeight;
+    @Lob
+    @Column
+    private String detectionsJson;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "owner_id")
+    private AppUser owner;
 
     protected RoadReport() {}
 
@@ -33,7 +46,11 @@ public class RoadReport {
             boolean detected,
             double confidence,
             String severity,
-            String status
+            String status,
+            int imageWidth,
+            int imageHeight,
+            String detectionsJson,
+            AppUser owner
     ) {
         this.imagePath = imagePath;
         this.latitude = latitude;
@@ -43,6 +60,10 @@ public class RoadReport {
         this.severity = severity;
         this.status = status;
         this.createdAt = Instant.now();
+        this.imageWidth = imageWidth;
+        this.imageHeight = imageHeight;
+        this.detectionsJson = detectionsJson;
+        this.owner = owner;
     }
 
     public Long getId() { return id; }
@@ -54,5 +75,9 @@ public class RoadReport {
     public String getSeverity() { return severity; }
     public String getStatus() { return status; }
     public Instant getCreatedAt() { return createdAt; }
+    public int getImageWidth() { return imageWidth; }
+    public int getImageHeight() { return imageHeight; }
+    public String getDetectionsJson() { return detectionsJson; }
+    public AppUser getOwner() { return owner; }
 
 }

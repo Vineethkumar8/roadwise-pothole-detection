@@ -4,15 +4,21 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
+import java.util.List;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
+import com.vineeth.roadwise.dto.DetectionBox;
 import com.vineeth.roadwise.dto.DetectionResult;
 import com.vineeth.roadwise.dto.ReportResponse;
+import com.vineeth.roadwise.entity.AppUser;
 import com.vineeth.roadwise.entity.RoadReport;
 import com.vineeth.roadwise.repository.RoadReportRepository;
 
@@ -20,9 +26,11 @@ import jakarta.transaction.Transactional;
 
 @Service
 public class ReportService {
+
     private final PotholeDetectionService detector;
     private final RoadReportRepository repository;
     private final Path uploadDirectory;
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
     public ReportService(
             PotholeDetectionService detector,
@@ -35,22 +43,31 @@ public class ReportService {
     }
 
     @Transactional
-    public ReportResponse create(
-            MultipartFile image,
-            Double latitude,
-            Double longitude
-    ) throws IOException {
+    public ReportResponse create(MultipartFile image, Double latitude, Double longitude, AppUser owner) throws IOException {
+        byte[] imageBytes = image.getBytes();
+        if (imageBytes.length == 0) {
+            throw new IOException("Uploaded image has no data");
+        }
         Files.createDirectories(uploadDirectory);
 
-        String extension = image.getOriginalFilename() != null && image.getOriginalFilename().toLowerCase().endsWith(".png") ? ".png" : ".jpg";
+        String extension = switch (image.getContentType() == null ? "" : image.getContentType().toLowerCase()) {
+            case "image/png" ->
+                ".png";
+            case "image/webp" ->
+                ".webp";
+            case "image/gif" ->
+                ".gif";
+            default ->
+                ".jpg";
+        };
         String filename = UUID.randomUUID() + extension;
         Path destination = uploadDirectory.resolve(filename).normalize();
 
         if (!destination.getParent().equals(uploadDirectory)) {
             throw new IOException("Invalid upload path");
         }
-        Files.copy(image.getInputStream(), destination, StandardCopyOption.REPLACE_EXISTING);
-        DetectionResult result = detector.detect(image);
+        Files.write(destination, imageBytes);
+        DetectionResult result = detector.detect(imageBytes, image.getContentType());
         String status = "UNAVAILABLE".equals(result.severity())
                 ? "DETECTION_UNAVAILABLE"
                 : result.detected() ? "REPORTED" : "NO_POTHOLE";
@@ -62,34 +79,63 @@ public class ReportService {
                 result.detected(),
                 result.confidence(),
                 result.severity(),
-                status
+                status,
+                result.imageWidth(),
+                result.imageHeight(),
+                objectMapper.writeValueAsString(result.detections()),
+                owner
         ));
 
-        return new ReportResponse(
-                saved.getId(),
-                saved.isDetected(),
-                saved.getConfidence(),
-                saved.getSeverity(),
-                saved.getLatitude(),
-                saved.getLongitude(),
-                saved.getStatus(),
-                saved.getCreatedAt()
-        );
+        return toResponse(saved);
     }
 
-    public java.util.List<ReportResponse> findAll() {
-        return repository.findAll(org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC, "createdAt"))
-                .stream()
-                .map(report -> new ReportResponse(
-                        report.getId(),
-                        report.isDetected(),
-                        report.getConfidence(),
-                        report.getSeverity(),
-                        report.getLatitude(),
-                        report.getLongitude(),
-                        report.getStatus(),
-                        report.getCreatedAt()
-                ))
+    @Transactional
+    public java.util.List<ReportResponse> findAllFor(AppUser viewer) {
+        java.util.List<RoadReport> ownedReports = "ADMIN".equals(viewer.getRole())
+                ? repository.findAll(org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC, "createdAt"))
+                : repository.findAllByOwnerUsernameOrderByCreatedAtDesc(viewer.getUsername());
+        return ownedReports.stream()
+                .map(this::toResponse)
                 .toList();
+    }
+
+    @Transactional
+    public Path findImage(Long reportId, AppUser viewer) {
+        RoadReport report = repository.findById(reportId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Report not found"));
+        if (!"ADMIN".equals(viewer.getRole())
+                && (report.getOwner() == null || !report.getOwner().getId().equals(viewer.getId()))) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Report not found");
+        }
+        Path imagePath = Paths.get(report.getImagePath()).toAbsolutePath().normalize();
+        if (!imagePath.startsWith(uploadDirectory) || !Files.isRegularFile(imagePath)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Report image not found");
+        }
+        return imagePath;
+    }
+
+    private ReportResponse toResponse(RoadReport report) {
+        try {
+            List<DetectionBox> detections = report.getDetectionsJson() == null
+                    ? List.of()
+                    : objectMapper.readValue(report.getDetectionsJson(), new TypeReference<>() {
+                    });
+            return new ReportResponse(
+                    report.getId(),
+                    report.isDetected(),
+                    report.getConfidence(),
+                    report.getSeverity(),
+                    report.getLatitude(),
+                    report.getLongitude(),
+                    report.getStatus(),
+                    report.getCreatedAt(),
+                    report.getImageWidth(),
+                    report.getImageHeight(),
+                    detections,
+                    report.getOwner() == null ? null : report.getOwner().getUsername()
+            );
+        } catch (IOException e) {
+            throw new IllegalStateException("Could not read report detection data", e);
+        }
     }
 }

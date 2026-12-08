@@ -1,6 +1,7 @@
 package com.vineeth.roadwise.dto;
 
 import java.time.Instant;
+import java.util.List;
 
 public class ReportResponse {
     private final Long id;
@@ -11,6 +12,11 @@ public class ReportResponse {
     private final Double longitude;
     private final String status;
     private final Instant createdAt;
+    private final int imageWidth;
+    private final int imageHeight;
+    private final List<DetectionBox> detections;
+    private final String imageUrl;
+    private final String reporterUsername;
 
     public ReportResponse(
             Long id,
@@ -20,7 +26,11 @@ public class ReportResponse {
             Double latitude,
             Double longitude,
             String status,
-            Instant createdAt
+            Instant createdAt,
+            int imageWidth,
+            int imageHeight,
+            List<DetectionBox> detections,
+            String reporterUsername
     ) {
         this.id = id;
         this.detected = detected;
@@ -30,6 +40,11 @@ public class ReportResponse {
         this.longitude = longitude;
         this.status = status;
         this.createdAt = createdAt;
+        this.imageWidth = imageWidth;
+        this.imageHeight = imageHeight;
+        this.detections = List.copyOf(detections);
+        this.imageUrl = "/api/reports/" + id + "/image";
+        this.reporterUsername = reporterUsername;
     }
 
     public Long getId() { return id; }
@@ -40,4 +55,10 @@ public class ReportResponse {
     public Double getLongitude() { return longitude; }
     public String getStatus() { return status; }
     public Instant getCreatedAt() { return createdAt; }
+    public int getImageWidth() { return imageWidth; }
+    public int getImageHeight() { return imageHeight; }
+    public List<DetectionBox> getDetections() { return detections; }
+    public int getDetectionCount() { return detections.size(); }
+    public String getImageUrl() { return imageUrl; }
+    public String getReporterUsername() { return reporterUsername; }
 }
