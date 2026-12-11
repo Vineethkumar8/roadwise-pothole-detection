@@ -18,6 +18,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.vineeth.roadwise.dto.DetectionBox;
 import com.vineeth.roadwise.dto.DetectionResult;
 import com.vineeth.roadwise.dto.ReportResponse;
+import com.vineeth.roadwise.dto.HazardLocationResponse;
 import com.vineeth.roadwise.entity.AppUser;
 import com.vineeth.roadwise.entity.RoadReport;
 import com.vineeth.roadwise.repository.RoadReportRepository;
@@ -100,6 +101,15 @@ public class ReportService {
     }
 
     @Transactional
+    public List<HazardLocationResponse> findActiveHazardLocations() {
+        return repository.findAllByDetectedTrueAndLatitudeIsNotNullAndLongitudeIsNotNullAndReviewStatusNotIn(
+                        List.of("RESOLVED"))
+                .stream()
+                .map(report -> new HazardLocationResponse(report.getId(), report.getLatitude(), report.getLongitude()))
+                .toList();
+    }
+
+    @Transactional
     public Path findImage(Long reportId, AppUser viewer) {
         RoadReport report = repository.findById(reportId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Report not found"));
@@ -128,6 +138,7 @@ public class ReportService {
                     report.getLatitude(),
                     report.getLongitude(),
                     report.getStatus(),
+                report.getReviewStatus(),
                     report.getCreatedAt(),
                     report.getImageWidth(),
                     report.getImageHeight(),
@@ -137,5 +148,16 @@ public class ReportService {
         } catch (IOException e) {
             throw new IllegalStateException("Could not read report detection data", e);
         }
+    }
+
+    @Transactional
+    public ReportResponse updateReviewStatus(Long reportId, String reviewStatus) {
+        if (!List.of("SUBMITTED", "REVIEWED", "RESOLVED").contains(reviewStatus)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid review status");
+        }
+        RoadReport report = repository.findById(reportId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Report not found"));
+        report.setReviewStatus(reviewStatus);
+        return toResponse(repository.save(report));
     }
 }

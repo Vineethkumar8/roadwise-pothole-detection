@@ -21,11 +21,13 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.vineeth.roadwise.dto.ReportResponse;
+import com.vineeth.roadwise.dto.HazardLocationResponse;
 import com.vineeth.roadwise.dto.CsrfTokenResponse;
 import com.vineeth.roadwise.entity.AppUser;
 import com.vineeth.roadwise.service.ReportService;
@@ -47,6 +49,23 @@ public class ReportController {
     @GetMapping
     public java.util.List<ReportResponse> list(@AuthenticationPrincipal AppUser viewer) {
         return reportService.findAllFor(viewer);
+    }
+
+    @GetMapping("/hazards")
+    public java.util.List<HazardLocationResponse> hazardLocations() {
+        return reportService.findActiveHazardLocations();
+    }
+
+    @PatchMapping("/{reportId}/review-status")
+    public ReportResponse updateReviewStatus(
+            @PathVariable Long reportId,
+            @RequestParam String status,
+            @AuthenticationPrincipal AppUser viewer
+    ) {
+        if (!"ADMIN".equals(viewer.getRole())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Administrator access required");
+        }
+        return reportService.updateReviewStatus(reportId, status);
     }
 
     @GetMapping("/{reportId}/image")

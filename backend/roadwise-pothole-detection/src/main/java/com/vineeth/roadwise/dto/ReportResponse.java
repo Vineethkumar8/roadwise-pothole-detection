@@ -11,6 +11,7 @@ public class ReportResponse {
     private final Double latitude;
     private final Double longitude;
     private final String status;
+    private final String reviewStatus;
     private final Instant createdAt;
     private final int imageWidth;
     private final int imageHeight;
@@ -26,6 +27,7 @@ public class ReportResponse {
             Double latitude,
             Double longitude,
             String status,
+            String reviewStatus,
             Instant createdAt,
             int imageWidth,
             int imageHeight,
@@ -39,6 +41,7 @@ public class ReportResponse {
         this.latitude = latitude;
         this.longitude = longitude;
         this.status = status;
+        this.reviewStatus = reviewStatus;
         this.createdAt = createdAt;
         this.imageWidth = imageWidth;
         this.imageHeight = imageHeight;
@@ -54,6 +57,7 @@ public class ReportResponse {
     public Double getLatitude() { return latitude; }
     public Double getLongitude() { return longitude; }
     public String getStatus() { return status; }
+    public String getReviewStatus() { return reviewStatus; }
     public Instant getCreatedAt() { return createdAt; }
     public int getImageWidth() { return imageWidth; }
     public int getImageHeight() { return imageHeight; }

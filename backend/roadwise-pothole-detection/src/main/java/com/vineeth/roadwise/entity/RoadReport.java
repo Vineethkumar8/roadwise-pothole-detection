@@ -27,6 +27,8 @@ public class RoadReport {
     private double confidence;
     private String severity;
     private String status;
+    @Column(length = 20)
+    private String reviewStatus = "SUBMITTED";
     private Instant createdAt;
     private int imageWidth;
     private int imageHeight;
@@ -74,10 +76,13 @@ public class RoadReport {
     public double getConfidence() { return confidence; }
     public String getSeverity() { return severity; }
     public String getStatus() { return status; }
+    public String getReviewStatus() { return reviewStatus == null ? "SUBMITTED" : reviewStatus; }
     public Instant getCreatedAt() { return createdAt; }
     public int getImageWidth() { return imageWidth; }
     public int getImageHeight() { return imageHeight; }
     public String getDetectionsJson() { return detectionsJson; }
     public AppUser getOwner() { return owner; }
+
+    public void setReviewStatus(String reviewStatus) { this.reviewStatus = reviewStatus; }
 
 }
